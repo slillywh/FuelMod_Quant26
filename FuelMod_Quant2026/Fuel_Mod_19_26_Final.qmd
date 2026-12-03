@@ -199,7 +199,7 @@ Grapics_Biotic$Date <-floor_date(Grapics_Biotic$Date, "month")
 Grapics_Biotic |> 
 filter(!is.na(Status)) |> 
 ggplot()+
-       aes(x = Site, y = Abundance, fill = Status)+
+       aes(x = Treatment, y = Abundance, fill = Status)+
   geom_col(position = position_dodge(width = 0.9)) +
   facet_wrap(~ Date) +
   theme_bw()
@@ -642,5 +642,301 @@ ggqqplot(residuals(P_Q1_Log))
 
 summary(P_Q1_Log)
 anova(P_Q1_Log)
+
+
+#None of the treatments were significant
+
+P_Question_1_Summary <- P_Question_1 |> 
+  group_by(Treatment,Status) |> 
+  summarise(Mean_Abundance = mean(Total_Abundance, na.rm = TRUE),
+            sd_Abundance = sd(Total_Abundance, na.rm = TRUE))
+summary(P_Question_1_Summary)
+
+ggplot(P_Question_1_Summary,
+       aes(x = Treatment, y = Mean_Abundance, fill = Status))+
+  geom_col(position = position_dodge(width = 0.9)) +
+  geom_errorbar(aes(ymin = Mean_Abundance - sd_Abundance,
+                    ymax = Mean_Abundance + sd_Abundance,
+                    group = Status),
+                position = position_dodge(width = 0.9),
+                width = 0.2) +
+  #facet_wrap(~ Treatment) +
+  theme_bw()
+
+```
+
+Going to split between native and non native
+
+```{r}
+P_Question_2 <-Poisson_Analysis_Biotic
+
+P_Question_2$Date <-floor_date(P_Question_2$Date, "month")
+
+
+P_Question_2_N <- P_Question_2 |> 
+  filter(Status == "Native") |> 
+  group_by(Date, Site, Block, Treatment, Transect_Num, Abundance, Status, Fire_Resistant, Drought_Tolerance) |> 
+  summarise(Count = (n())) |> 
+  mutate(Total_Abundance = Abundance*Count) |> 
+  filter(!is.na(Status))
+
+
+
+P_Q2_N_Log <- glmer(Total_Abundance ~ Treatment + (1|Block) + (1|Date), data = P_Question_2_N, family = poisson(link = "log"))
+
+
+plot(P_Q2_N_Log)
+
+ggqqplot(residuals(P_Q2_N_Log))
+
+
+summary(P_Q2_N_Log)
+anova(P_Q2_N_Log)
+
+emmeans::emmeans(P_Q2_N_Log, pairwise ~ Treatment, adjust = "Tukey")
+
+
+#There was almost a significant difference between small cactus and seeded plots (which makes sense)
+
+
+P_Question_2_N_Summary <- P_Question_2_N |> 
+  group_by(Treatment) |> 
+  summarise(Mean_Abundance = mean(Total_Abundance, na.rm = TRUE),
+            sd_Abundance = sd(Total_Abundance, na.rm = TRUE),
+            n = sum(Total_Abundance),
+            se_Abundance = sd_Abundance / sqrt(n))
+
+
+ggplot(P_Question_2_N_Summary,
+       aes(x = Treatment, y = Mean_Abundance))+
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = Mean_Abundance - se_Abundance,
+                    ymax = Mean_Abundance + se_Abundance),
+                position = position_dodge(width = 0.9),
+                width = 0.1) +
+  theme_bw()
+
+
+
+
+
+
+```
+
+```{r}
+P_Question_2_I <- P_Question_2 |> 
+  filter(Status == "Non-Native") |> 
+  group_by(Date, Site, Block, Treatment, Transect_Num, Abundance, Status, Fire_Resistant, Drought_Tolerance) |> 
+  summarise(Count = (n())) |> 
+  mutate(Total_Abundance = Abundance*Count) |> 
+  filter(!is.na(Status))
+
+P_Q2_I_Log <- glmer(Total_Abundance ~ Treatment + (1|Block) + (1|Date), data = P_Question_2_I, family = poisson(link = "log"))
+
+
+plot(P_Q2_I_Log)
+
+ggqqplot(residuals(P_Q2_I_Log))
+
+
+summary(P_Q2_I_Log)
+anova(P_Q2_I_Log)
+
+emmeans::emmeans(P_Q2_I_Log, pairwise ~ Treatment, adjust = "Tukey")
+#There is a significant difference between the small unseeded plot for non-native species
+
+P_Question_2_I_Summary <- P_Question_2_I |> 
+  group_by(Treatment) |> 
+  summarise(Mean_Abundance = mean(Total_Abundance, na.rm = TRUE),
+            sd_Abundance = sd(Total_Abundance, na.rm = TRUE),
+            n = sum(Total_Abundance),
+            se_Abundance = sd_Abundance / sqrt(n))
+
+ggplot(P_Question_2_I_Summary,
+       aes(x = Treatment, y = Mean_Abundance))+
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = Mean_Abundance - se_Abundance,
+                    ymax = Mean_Abundance + se_Abundance),
+                position = position_dodge(width = 0.9),
+                width = 0.1) +
+  theme_bw()
+
+#Very interesting, the small clump unseeded is the lowest for non-native species, which is an interesting find
+```
+
+Question 3
+
+```{r}
+#Will seperate into fire resistance and drought resistant
+
+P_Q3_FR <- Poisson_Analysis_Biotic
+
+P_Q3_FR$Date <-floor_date(P_Q3_FR$Date, "month")
+
+P_Q3_FR_N <- P_Q3_FR |> 
+  filter(Status == "Native") |> 
+  filter(!is.na(Status)) |> 
+  group_by(Date, Block, Treatment, Abundance, Fire_Resistant, Drought_Tolerance) |> 
+  summarise(Count = (n())) |> 
+  mutate(Total_Abundance = Abundance*Count)
+  
+  
+
+
+Model_P_Q3_FR_N <- glmer(Total_Abundance ~ Fire_Resistant * Treatment + Drought_Tolerance  + (1| Block) + (1|Date), data = P_Q3_FR_N, family = poisson(link = "log"))
+
+plot(Model_P_Q3_FR_N)
+
+ggqqplot(residuals(Model_P_Q3_FR_N))
+
+
+summary(Model_P_Q3_FR_N)
+anova(Model_P_Q3_FR_N)
+
+emmeans::emmeans(Model_P_Q3_FR_N, pairwise ~ Fire_Resistant, adjust = "Tukey")
+library(emmeans)
+
+Emmeans_P_Q3_FR_N <- emmeans(Model_P_Q3_FR_N, ~ Fire_Resistant | Treatment)
+pairs(Emmeans_P_Q3_FR_, adjust = "tukey")
+
+#Within LU, SS, SU there are statistically more Fire Vulnerable species than fire resistant species, even among native species
+
+P_Q3_FR_N_Summary <- P_Q3_FR_N |> 
+  group_by(Treatment, Fire_Resistant) |> 
+  summarise(Mean_Abundance = mean(Total_Abundance, na.rm = TRUE),
+            sd_Abundance = sd(Total_Abundance, na.rm = TRUE),
+            n = sum(Total_Abundance),
+            se_Abundance = sd_Abundance / sqrt(n))
+
+
+ggplot(P_Q3_FR_N_Summary,
+       aes(x = Treatment, y = Mean_Abundance, fill = Fire_Resistant))+
+  geom_col(position = position_dodge(width = 0.9)) +
+  geom_errorbar(aes(ymin = Mean_Abundance - se_Abundance,
+                    ymax = Mean_Abundance + se_Abundance,
+                    group = Fire_Resistant),
+                position = position_dodge(width = 0.9),
+                width = 0.2) +
+  #facet_wrap(~ Treatment) +
+  theme_bw()+
+  labs(x = "Treatment", y = "Mean Abundance", title = "Native Plant Species Abundance Between Traits")
+
+
+```
+
+```{r}
+P_Q3_FR_I <- P_Q3_FR |> 
+  filter(!is.na(Status)) |> 
+  group_by(Date, Block, Treatment, Abundance, Fire_Resistant, Drought_Tolerance) |> 
+  summarise(Count = (n())) |> 
+  mutate(Total_Abundance = Abundance*Count)
+
+
+
+
+Model_P_Q3_FR_I <- glmer(Total_Abundance ~ Fire_Resistant * Treatment + (1| Block) + (1|Date), data = P_Q3_FR_I, family = poisson(link = "log"))
+
+plot(Model_P_Q3_FR_I)
+
+ggqqplot(residuals(Model_P_Q3_FR_I))
+
+
+summary(Model_P_Q3_FR_I)
+anova(Model_P_Q3_FR_I)
+
+emmeans::emmeans(Model_P_Q3_FR_I, pairwise ~ Fire_Resistant, adjust = "Tukey")
+library(emmeans)
+
+Emmeans_P_Q3_FR_I <- emmeans(Model_P_Q3_FR_I, ~ Fire_Resistant | Treatment)
+pairs(Emmeans_P_Q3_FR_I, adjust = "tukey")
+
+#Within LU, SS, SU there are statistically more Fire Vulnerable species than fire resistant species, even among native species
+
+P_Q3_FR_N_Summary <- P_Q3_FR_I |> 
+  group_by(Treatment, Fire_Resistant) |> 
+  summarise(Mean_Abundance = mean(Total_Abundance, na.rm = TRUE),
+            sd_Abundance = sd(Total_Abundance, na.rm = TRUE))
+
+
+ggplot(P_Q3_FR_N_Summary,
+       aes(x = Treatment, y = Mean_Abundance, fill = Fire_Resistant))+
+  geom_col(position = position_dodge(width = 0.9)) +
+  geom_errorbar(aes(ymin = Mean_Abundance - sd_Abundance,
+                    ymax = Mean_Abundance + sd_Abundance,
+                    group = Fire_Resistant),
+                position = position_dodge(width = 0.9),
+                width = 0.2) +
+  #facet_wrap(~ Treatment) +
+  theme_bw()+
+  labs(x = "Treatment", y = "Mean Abundance", title = "Non-Native and Native Plant Species Abundance Between Traits")
+```
+
+Drought Tolerance Time
+
+```{r}
+P_Q3_DT <- Poisson_Analysis_Biotic
+
+P_Q3_DT$Date <-floor_date(P_Q3_DT$Date, "month")
+
+P_Q3_DT_N <- P_Q3_DT |> 
+  filter(Status == "Native") |> 
+  filter(!is.na(Status)) |> 
+  group_by(Date, Block, Treatment, Abundance, Fire_Resistant, Drought_Tolerance) |> 
+  summarise(Count = (n())) |> 
+  mutate(Total_Abundance = Abundance*Count)
+
+
+
+
+Model_P_Q3_DT_N <- glmer(Total_Abundance ~ Drought_Tolerance * Treatment  + (1| Block) + (1|Date), data = P_Q3_DT_N, family = poisson(link = "log"))
+
+plot(Model_P_Q3_DT_N)
+
+ggqqplot(residuals(Model_P_Q3_DT_N))
+
+
+summary(Model_P_Q3_DT_N)
+anova(Model_P_Q3_DT_N)
+
+emmeans::emmeans(Model_P_Q3_DT_N, pairwise ~ Drought_Tolerance, adjust = "Tukey")
+
+
+EMM_P_Q3_DT_N <- emmeans(Model_P_Q3_DT_N, ~ Drought_Tolerance | Treatment)
+pairs(EMM_P_Q3_DT_N, adjust = "tukey")
+
+#Within LU, SS, SU there are statistically more Fire Vulnerable species than fire resistant species, even among native species
+
+emm_plot_DT <- emmeans(Model_P_Q3_DT_N, ~ Drought_Tolerance | Treatment)
+
+emm_df <- as.data.frame(emm_plot_DT)  # gives emmean, SE, etc.
+
+
+
+
+
+P_Q3_DT_N_Summary <- P_Q3_DT_N |> 
+  group_by(Treatment, Drought_Tolerance) |> 
+  summarise(Mean_Abundance = mean(Total_Abundance, na.rm = TRUE),
+            sd_Abundance = sd(Total_Abundance, na.rm = TRUE),
+  n = sum(Total_Abundance),
+  se_Abundance = sd_Abundance / sqrt(n))
+  
+
+
+ggplot(P_Q3_DT_N_Summary,
+       aes(x = Treatment, y = Mean_Abundance, fill = Drought_Tolerance))+
+  geom_col(position = position_dodge(width = 0.9)) +
+  geom_errorbar(aes(ymin = Mean_Abundance - se_Abundance,
+                    ymax = Mean_Abundance + se_Abundance,
+                    group = Drought_Tolerance),
+                position = position_dodge(width = 0.9),
+                width = 0.2) +
+  #facet_wrap(~ Treatment) +
+  theme_bw()+
+  labs(x = "Treatment", y = "Mean Abundance", title = "Native Plant Species Abundance Between Traits")
+
+
+
+
 
 ```
